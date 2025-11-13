@@ -1,0 +1,75 @@
+-- Auto Perfect Dodge - Untitled Boxing (Toggle Version)
+-- Dibuat oleh RioSaputraDev dengan bantuan ChatGPT (GPT-5)
+-- Tekan tombol "P" untuk mengaktifkan / menonaktifkan auto perfect dodge
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+
+local DETECTION_RADIUS = 18
+local DODGE_DISTANCE = 12
+local DODGE_COOLDOWN = 0.6
+local PERFECT_WINDOW = 0.18
+local KEYWORDS = {"punch","attack","jab","hook","strike","hit"}
+
+local lastDodge = 0
+local enabled = true
+
+local function isPunchAnim(name)
+    if not name then return false end
+    name = name:lower()
+    for _, k in pairs(KEYWORDS) do
+        if name:find(k) then return true end
+    end
+    return false
+end
+
+local function getRoot(char)
+    return char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso"))
+end
+
+local function dodge()
+    if tick() - lastDodge < DODGE_COOLDOWN then return end
+    lastDodge = tick()
+    local char = LocalPlayer.Character
+    if not char then return end
+    local root = getRoot(char)
+    if not root then return end
+    local dir = -workspace.CurrentCamera.CFrame.LookVector
+    root.CFrame = CFrame.new(root.Position + dir * DODGE_DISTANCE)
+end
+
+UIS.InputBegan:Connect(function(input, gpe)
+    if gpe then return end
+    if input.KeyCode == Enum.KeyCode.P then
+        enabled = not enabled
+        warn("[AutoPerfectDodge] " .. (enabled and "ENABLED" or "DISABLED"))
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    if not enabled then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local myRoot = getRoot(char)
+    if not myRoot then return end
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character then
+            local root = getRoot(plr.Character)
+            if root and (root.Position - myRoot.Position).Magnitude <= DETECTION_RADIUS then
+                local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+                if hum then
+                    for _, track in pairs(hum:FindFirstChildOfClass("Animator"):GetPlayingAnimationTracks()) do
+                        if isPunchAnim(track.Name) and track.TimePosition <= PERFECT_WINDOW then
+                            dodge()
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+print("[AutoPerfectDodge] Tekan 'P' untuk toggle on/off.")
